@@ -12,6 +12,7 @@
 ## Category: Rocket Addons
 ## IconTexture: Interface\AddOns\RocketAchievements\Textures\Logo.png
 ## AddonCompartmentFunc: RocketAchievements_OnCompartmentClick
+## X-Curse-Project-ID: 1851755
 
 Core.lua
 Locales\enUS.lua
