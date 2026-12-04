@@ -1,0 +1,69 @@
+## Interface: 120105, 120107
+## Title: |cffff6a00Rocket|r Achievements
+## Notes: Where to start earning achievement points, what each one gives, and live tracking that warns when an achievement is going right or failing.
+## Author: Otto Rocket (Otávio Honório)
+## Version: 0.2.0
+#@debug@
+## SavedVariables: RocketAchievementsDB, RocketAchievementsScoutDB
+#@end-debug@
+#@non-debug@
+# ## SavedVariables: RocketAchievementsDB
+#@end-non-debug@
+## Category: Rocket Addons
+## IconTexture: Interface\AddOns\RocketAchievements\Textures\Logo.png
+## AddonCompartmentFunc: RocketAchievements_OnCompartmentClick
+
+Core.lua
+Locales\enUS.lua
+Locales\ptBR.lua
+Locales\esES.lua
+Locales\esMX.lua
+Locales\itIT.lua
+Locales\deDE.lua
+Locales\frFR.lua
+Locales\ruRU.lua
+Locales\koKR.lua
+Locales\zhCN.lua
+Locales\zhTW.lua
+Data\Achievements.lua
+Data\Guide.lua
+Data\GuidePlaces.lua
+Data\Guides.lua
+Data\GuidesAuto.lua
+Data\GuideFaction.lua
+Data\GuideCriteria.lua
+Data\GuidesResearch.lua
+Data\GuideQuestKind.lua
+Data\GuideItemDrop.lua
+Data\HowText\deDE.lua
+Data\HowText\esES.lua
+Data\HowText\esMX.lua
+Data\HowText\frFR.lua
+Data\HowText\itIT.lua
+Data\HowText\koKR.lua
+Data\HowText\ptBR.lua
+Data\HowText\ruRU.lua
+Data\HowText\zhCN.lua
+Data\HowText\zhTW.lua
+Data\HowText\enUS.lua
+Data\Travel.lua
+Style.lua
+Journey.lua
+Donate.lua
+Scan.lua
+Live.lua
+Tracker.lua
+Travel.lua
+Guide.lua
+Pins.xml
+Pins.lua
+Summary.lua
+Events.lua
+List.lua
+Window.lua
+Minimap.lua
+Commands.lua
+OptionsEntry.lua
+#@debug@
+Scout.lua
+#@end-debug@

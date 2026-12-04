@@ -1,0 +1,32 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/ ..\FrameXML\UI.xsd">
+	<!-- The world-map pin of the tracker's guide (Pins.lua): the game's own art for what it marks (a portal, a
+	     farming area, the objective now). NO SCRIPTS here (the rule of the map: AcquirePin asserts a new pin has no
+	     OnEnter/OnLeave; the map routes them to OnMouseEnter/OnMouseLeave of the mixin: the Rocket Mount's lesson). -->
+	<Frame name="RocketAchievementsMapPinTemplate" mixin="RocketAchievementsMapPinMixin" enableMouse="true" virtual="true">
+		<Size x="22" y="22"/>
+		<Layers>
+			<Layer level="BACKGROUND">
+				<Texture parentKey="Area" atlas="Waypoint-MapPin-Highlight" alpha="0.35" hidden="true">
+					<Anchors>
+						<Anchor point="CENTER"/>
+					</Anchors>
+				</Texture>
+			</Layer>
+			<Layer level="ARTWORK">
+				<Texture parentKey="Icon">
+					<Size x="22" y="22"/>
+					<Anchors>
+						<Anchor point="CENTER"/>
+					</Anchors>
+				</Texture>
+			</Layer>
+			<Layer level="OVERLAY">
+				<FontString parentKey="Number" inherits="GameFontNormalSmallOutline">
+					<Anchors>
+						<Anchor point="BOTTOMRIGHT" x="4" y="-2"/>
+					</Anchors>
+				</FontString>
+			</Layer>
+		</Layers>
+	</Frame>
+</Ui>
