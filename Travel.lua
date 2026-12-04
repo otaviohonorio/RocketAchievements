@@ -1,4 +1,5 @@
--- RocketAchievements | Travel.lua
+-- Rocket addons | Travel.lua -- the SAME file in every addon that guides (Achievements, Mount): tools/rotas_viagem.py
+-- --check compares them; change it in one, copy it to the others.
 --
 -- THE WAY THERE (the user, 03/12/2026: *"pedi para montar as rotas"*, step by step like a quest guide; lesson
 -- L-151): when the objective is on another continent -- or a portal makes it much nearer -- the player gets the trip
