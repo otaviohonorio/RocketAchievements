@@ -2,7 +2,7 @@
 ## Title: |cffff6a00Rocket|r Achievements
 ## Notes: Where to start earning achievement points, what each one gives, and live tracking that warns when an achievement is going right or failing.
 ## Author: Otto Rocket (Otávio Honório)
-## Version: 0.2.0
+## Version: 0.3.0
 #@debug@
 ## SavedVariables: RocketAchievementsDB, RocketAchievementsScoutDB
 #@end-debug@
