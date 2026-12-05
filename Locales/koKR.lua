@@ -196,3 +196,5 @@ L["{cat:171}: learn it from a trainer (the arrow); then fish in any water, with 
 L["Only the ones in this zone"] = "이 지역의 업적만"
 L["Only the ones begun"] = "진행 중인 업적만"
 L["Hide the ones that can fail or run on a timer"] = "실패할 수 있거나 시간 제한이 있는 업적 숨기기"
+L["Skip this objective: the next one of this achievement comes."] = "이 목표 건너뛰기: 이 업적의 다음 목표가 나옵니다."
+L["Guide the next achievement you track."] = "추적 중인 다음 업적 안내"

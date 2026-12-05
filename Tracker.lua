@@ -162,6 +162,35 @@ local function BuildActive(p)
     a.pin:SetMotionScriptsWhileDisabled(true)
     a.skip = B(L["Skip"], 80, function() ns.Guide.Skip() end)
     a.nextB = B(L["Next"], 80, function() ns.Guide.Next() end)
+    -- (05/12, a tester: "pode por um botao de parar de rastrear") the buttons say what they do: "Next" read as "the
+    -- next objective" beside Skip; and stopping was only Shift + click or the menu. Stop: a square button with the
+    -- game's red X, the game's words in its tooltip.
+    local function Tip(b, title, line, instr)
+        b:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip_SetTitle(GameTooltip, title)
+            if line then GameTooltip_AddHighlightLine(GameTooltip, line, true) end
+            if instr then GameTooltip_AddInstructionLine(GameTooltip, instr) end
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", GameTooltip_Hide)
+        b:SetMotionScriptsWhileDisabled(true)
+    end
+    Tip(a.skip, L["Skip"], L["Skip this objective: the next one of this achievement comes."])
+    Tip(a.nextB, L["Next"], L["Guide the next achievement you track."])
+    a.stop = B("", 30, function()
+        local s = ns.Guide.CurrentStep()
+        if s and s.root then
+            ns.Guide.Track(s.root, false)
+            if ns.RefreshWindow then ns.RefreshWindow() end
+        end
+    end)
+    a.stop:SetWidth(30)
+    a.stop.icon = a.stop:CreateTexture(nil, "OVERLAY")
+    a.stop.icon:SetAtlas("common-icon-redx")
+    a.stop.icon:SetSize(14, 14)
+    a.stop.icon:SetPoint("CENTER")
+    Tip(a.stop, ns.G("OBJECTIVES_STOP_TRACKING", "Stop Tracking"), nil, L["Click: stop tracking"])
     a.rule = a:CreateTexture(nil, "ARTWORK")
     ns.Style.Divider(a.rule)
     a.rule:SetHeight(1)
@@ -418,6 +447,8 @@ local function DrawActive(s, y)
     a.nextB:ClearAllPoints()
     a.nextB:SetPoint("LEFT", a.skip, "RIGHT", 6, 0)
     a.nextB:SetEnabled(#ns.Guide.Tracked() > 1)
+    a.stop:ClearAllPoints()
+    a.stop:SetPoint("LEFT", a.nextB, "RIGHT", 6, 0)
     ay = ay + 22 + 10
     a.rule:ClearAllPoints()
     a.rule:SetPoint("TOPLEFT", a, "TOPLEFT", 0, -ay)

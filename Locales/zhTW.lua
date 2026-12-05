@@ -196,3 +196,5 @@ L["{cat:171}: learn it from a trainer (the arrow); then fish in any water, with 
 L["Only the ones in this zone"] = "僅限本區域的"
 L["Only the ones begun"] = "僅限已開始的"
 L["Hide the ones that can fail or run on a timer"] = "隱藏可能失敗或限時的成就"
+L["Skip this objective: the next one of this achievement comes."] = "跳過此目標：將顯示此成就的下一個目標。"
+L["Guide the next achievement you track."] = "引導下一個追蹤的成就。"

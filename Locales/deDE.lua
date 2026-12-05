@@ -196,3 +196,5 @@ L["{cat:171}: learn it from a trainer (the arrow); then fish in any water, with 
 L["Only the ones in this zone"] = "Nur die dieser Zone"
 L["Only the ones begun"] = "Nur begonnene"
 L["Hide the ones that can fail or run on a timer"] = "Scheiterbare oder zeitbegrenzte ausblenden"
+L["Skip this objective: the next one of this achievement comes."] = "Dieses Ziel überspringen: Das nächste dieses Erfolgs folgt."
+L["Guide the next achievement you track."] = "Den nächsten verfolgten Erfolg anleiten."
