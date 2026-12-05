@@ -43,7 +43,7 @@ end
 ns.RewardName = RewardName
 
 -- the list's filter (Where to start), kept for the session
-local filter = { reward = nil, hideEvents = true, text = "" }
+local filter = { text = "" }     -- the search, kept for the session (the rest of the filter is saved: Filters)
 local rewardKind = "mount"     -- the Rewards tab's kind
 local eventCat                 -- the Events tab's category
 
@@ -387,101 +387,189 @@ local function Search(page)
         local t = self:GetText() or ""
         if t == filter.text then return end
         filter.text = t
+        if window then window.pages.start.always = nil end
         ns.RefreshWindow()
     end)
     return busca
 end
 
-local function FilterButton(page, anchor)
-    local f = CreateFrame("DropdownButton", nil, page, "WowStyle1FilterDropdownTemplate")
-    f:SetPoint("LEFT", anchor, "RIGHT", 8, 0)
-    S.SkinDropdown(f)
-    if rawget(f, "baseFontObject") ~= nil and rawget(_G, "GameFontHighlight") then f.baseFontObject = GameFontHighlight end
-    if f.SetupMenu then
-        f:SetupMenu(function(_, root)
-            root:CreateTitle(ns.G("REWARD", "Reward"))
-            root:CreateRadio(ns.G("ALL", "All"), function() return filter.reward == nil end,
-                function() filter.reward = nil ns.RefreshWindow() end)
-            root:CreateRadio(L["With a reward"], function() return filter.reward == "any" end,
-                function() filter.reward = "any" ns.RefreshWindow() end)
-            for _, k in ipairs(REWARD_KINDS) do
-                root:CreateRadio(RewardName(k), function() return filter.reward == k end,
-                    function() filter.reward = k ns.RefreshWindow() end)
-            end
-            root:CreateDivider()
-            root:CreateCheckbox(L["Hide world events"], function() return filter.hideEvents end,
-                function() filter.hideEvents = not filter.hideEvents ns.RefreshWindow() end)
-            root:CreateCheckbox(L["Hide the hard ones"], function() return filter.hideHard end,
-                function() filter.hideHard = not filter.hideHard ns.RefreshWindow() end)
-        end)
+-- (05/12) THE FILTER (the user: "um filtro mais robusto, filtrar por mais campos"): ONE button, as the game's mount
+-- journal has it: checkboxes on top, a submenu per field with Check All / Uncheck All, and the game's red X clears it
+-- all. Every field combines with the others and with the search; none ticked in a submenu = all of it. Saved between
+-- sessions (ns.db.filters; the search text is only the session's). The Rewards tab has the same button without the
+-- Reward submenu and the events box (its own tabs pick the kind, and its counts are the Summary's).
+-- (03/12) The expansion of each achievement: Data/Achievements.lua (ns.AchExpansion, tools/conquistas_dados.py); the
+-- names are the game's (EXPANSION_NAME<n>), newest first, then the ones tied to no expansion (PvP, professions...).
+local MAX_EXPANSION = 11
+local SETS = { "cats", "exp", "rewards", "diff" }
+local REWARD_FILTER = { "mount", "pet", "title", "toy", "decor", "appearance", "other" }
+local filterButtons = {}
+
+local function Filters()
+    local db = ns.db
+    if type(db.filters) ~= "table" then db.filters = { hideEvents = true } end
+    local f = db.filters
+    for _, k in ipairs(SETS) do if type(f[k]) ~= "table" then f[k] = {} end end
+    if type(db.expFilter) == "table" then        -- the expansion filter's place until 05/12
+        for k, v in pairs(db.expFilter) do f.exp[k] = v end
+        db.expFilter = nil
     end
     return f
 end
+ns.Filters = Filters
 
--- (03/12) THE EXPANSION FILTER (the user: "preciso de filtros por expansão na tela"): the game's filter button, the
--- same on Where to start and Rewards, saved between sessions (ns.db.expFilter). Ticked = shown; none ticked = all.
--- The expansion of each achievement: Data/Achievements.lua (ns.AchExpansion, tools/conquistas_dados.py); the names are
--- the game's (EXPANSION_NAME<n>), newest first, then the achievements tied to no expansion (PvP, professions...).
-local MAX_EXPANSION = 11
-local expButtons = {}
-
-local function ExpCount()
-    local n = 0
-    for _ in pairs(ns.db and ns.db.expFilter or {}) do n = n + 1 end
+---How many filters are on (the button's number). `rewardsTab`: the Rewards tab's button, which has no Reward submenu.
+local function FilterCount(rewardsTab)
+    local f, n = Filters(), 0
+    for _, k in ipairs(SETS) do
+        if (k ~= "rewards" or not rewardsTab) and next(f[k]) then n = n + 1 end
+    end
+    for _, k in ipairs({ "zone", "started", "hideRisk" }) do if f[k] then n = n + 1 end end
     return n
 end
 
-local function ExpLabel()
-    local n, word = ExpCount(), ns.G("EXPANSION_FILTER_TEXT", "Expansion")
-    return n > 0 and ("%s (%d)"):format(word, n) or word
+local function FilterLabel(b)
+    local n, word = FilterCount(b.rewardsTab), ns.G("FILTER", "Filter")
+    local t = n > 0 and ("%s (%d)"):format(word, n) or word
+    if b.SetText then b:SetText(t) elseif rawget(b, "Text") then b.Text:SetText(t) end
 end
 
-local function ExpChanged()
-    for _, b in ipairs(expButtons) do
-        if b.SetText then b:SetText(ExpLabel()) elseif rawget(b, "Text") then b.Text:SetText(ExpLabel()) end
+local function FilterChanged()
+    if window then window.pages.start.always = nil end
+    for _, b in ipairs(filterButtons) do
+        FilterLabel(b)
         if b.ValidateResetState then b:ValidateResetState() end
     end
     ns.RefreshWindow()
 end
 
-local function ExpToggle(k)
-    ns.db.expFilter = type(ns.db.expFilter) == "table" and ns.db.expFilter or {}
-    ns.db.expFilter[k] = not ns.db.expFilter[k] or nil
-    ExpChanged()
+local function Flip(k)
+    local f = Filters()
+    f[k] = not f[k]
+    FilterChanged()
 end
 
-local function ExpansionButton(page)
-    local f = CreateFrame("DropdownButton", nil, page, "WowStyle1FilterDropdownTemplate")
-    S.SkinDropdown(f)
-    if rawget(f, "baseFontObject") ~= nil and rawget(_G, "GameFontHighlight") then f.baseFontObject = GameFontHighlight end
-    if f.SetupMenu then
-        f:SetupMenu(function(_, root)
-            root:CreateTitle(ns.G("EXPANSION_FILTER_TEXT", "Expansion"))
-            for i = MAX_EXPANSION, 0, -1 do
-                local name = rawget(_G, "EXPANSION_NAME" .. i)
-                if type(name) == "string" and name ~= "" then
-                    root:CreateCheckbox(name, function() return ns.db.expFilter and ns.db.expFilter[i] end,
-                        function() ExpToggle(i) end)
-                end
-            end
+local function Toggle(set, k)
+    local f = Filters()
+    f[set][k] = not f[set][k] or nil
+    FilterChanged()
+end
+
+local function Refresh() return rawget(_G, "MenuResponse") and MenuResponse.Refresh or nil end
+
+-- a field's submenu, as the game's "Sources": Check All, Uncheck All, then one box per value
+local function SetMenu(root, title, set, items)
+    local sub = root:CreateButton(title)
+    sub:CreateButton(ns.G("CHECK_ALL", "Check All"), function()
+        local f = Filters()
+        for _, it in ipairs(items) do f[set][it[1]] = true end
+        FilterChanged()
+        return Refresh()
+    end)
+    sub:CreateButton(ns.G("UNCHECK_ALL", "Uncheck All"), function()
+        Filters()[set] = {}
+        FilterChanged()
+        return Refresh()
+    end)
+    for _, it in ipairs(items) do
+        sub:CreateCheckbox(it[2], function() return Filters()[set][it[1]] == true end, function() Toggle(set, it[1]) end)
+    end
+    return sub
+end
+
+local function ExpItems()
+    local out = {}
+    for i = MAX_EXPANSION, 0, -1 do
+        local name = rawget(_G, "EXPANSION_NAME" .. i)
+        if type(name) == "string" and name ~= "" then out[#out + 1] = { i, name } end
+    end
+    out[#out + 1] = { "none", L["Tied to no expansion"] }
+    return out
+end
+
+local function RewardItems()
+    local out = {}
+    for _, k in ipairs(REWARD_FILTER) do out[#out + 1] = { k, RewardName(k) } end
+    out[#out + 1] = { "none", ns.G("NONE", "None") }
+    return out
+end
+
+local function DiffItems()
+    local out = {}
+    for _, k in ipairs({ "easy", "medium", "hard" }) do out[#out + 1] = { k, ns.EASE_TEXT[k] } end
+    return out
+end
+
+local function FilterButton(page, rewardsTab)
+    local b = CreateFrame("DropdownButton", nil, page, "WowStyle1FilterDropdownTemplate")
+    b.rewardsTab = rewardsTab
+    S.SkinDropdown(b)
+    if rawget(b, "baseFontObject") ~= nil and rawget(_G, "GameFontHighlight") then b.baseFontObject = GameFontHighlight end
+    if b.SetupMenu then
+        b:SetupMenu(function(_, root)
+            root:CreateCheckbox(L["Only the ones in this zone"], function() return Filters().zone end,
+                function() Flip("zone") end)
+            root:CreateCheckbox(L["Only the ones begun"], function() return Filters().started end,
+                function() Flip("started") end)
             root:CreateDivider()
-            root:CreateCheckbox(L["Tied to no expansion"], function() return ns.db.expFilter and ns.db.expFilter.none end,
-                function() ExpToggle("none") end)
+            SetMenu(root, ns.G("CATEGORY", "Category"), "cats", ns.Scan.Roots())
+            SetMenu(root, ns.G("EXPANSION_FILTER_TEXT", "Expansion"), "exp", ExpItems())
+            if not rewardsTab then SetMenu(root, ns.G("REWARD", "Reward"), "rewards", RewardItems()) end
+            SetMenu(root, L["Difficulty"], "diff", DiffItems())
+            root:CreateDivider()
+            if not rewardsTab then
+                root:CreateCheckbox(L["Hide world events"], function() return Filters().hideEvents end,
+                    function() Flip("hideEvents") end)
+            end
+            root:CreateCheckbox(L["Hide the ones that can fail or run on a timer"], function() return Filters().hideRisk end,
+                function() Flip("hideRisk") end)
         end)
     end
     -- the game's reset (the red X on the button's corner), as in its collections' filters
-    if f.SetDefaultCallback then f:SetDefaultCallback(function() ns.db.expFilter = nil ExpChanged() end) end
-    if f.SetIsDefaultCallback then f:SetIsDefaultCallback(function() return ExpCount() == 0 end) end
-    expButtons[#expButtons + 1] = f
-    if f.SetText then f:SetText(ExpLabel()) end
-    return f
+    if b.SetDefaultCallback then b:SetDefaultCallback(function() ns.db.filters = nil FilterChanged() end) end
+    if b.SetIsDefaultCallback then
+        b:SetIsDefaultCallback(function()
+            return FilterCount(b.rewardsTab) == 0 and (b.rewardsTab or Filters().hideEvents == true)
+        end)
+    end
+    filterButtons[#filterButtons + 1] = b
+    FilterLabel(b)
+    return b
+end
+
+-- The maps the player is on, from the zone up (a zone's achievement counts in its city and its subzones).
+local function HereMaps()
+    local here = ns.Guide and ns.Guide.Here and ns.Guide.Here()
+    local set, m = {}, here and here.m
+    for _ = 1, 6 do
+        if not m or m == 0 then break end
+        set[m] = true
+        local ok, info = pcall(C_Map.GetMapInfo, m)
+        m = ok and type(info) == "table" and ns.Plain(info.parentMapID) or nil
+    end
+    return set
+end
+
+---The list's query: the saved filter, the session's search, and `extra` (the tab's own fields) on top.
+local function Query(extra)
+    local f = Filters()
+    local q = { text = filter.text, cats = f.cats, exp = f.exp, diff = f.diff, started = f.started,
+        hideRisk = f.hideRisk }
+    if f.zone then
+        local maps = HereMaps()
+        q.inZone = function(e)
+            local z = ns.GuideZone and ns.GuideZone[e.id]
+            return z ~= nil and maps[z] == true
+        end
+    end
+    for k, v in pairs(extra) do q[k] = v end
+    return q
 end
 
 local function StartTab(page)
     page.search = Search(page)
-    page.filter = FilterButton(page, page.search)
-    page.exp = ExpansionButton(page)
-    page.exp:SetPoint("LEFT", page.filter, "RIGHT", 8, 0)
+    page.filter = FilterButton(page, false)
+    page.filter:SetPoint("LEFT", page.search, "RIGHT", 8, 0)
     page.list = ns.NewList(page, { key = "start", top = HEADERS_Y, bottom = FOOTER,
         empty = L["Nothing matches the filter."] })
 end
@@ -490,8 +578,8 @@ local function RewardsTab(page)
     local labels = {}
     for i, k in ipairs(REWARD_KINDS) do labels[i] = RewardName(k) end
     page.kindRow = S.Tabs(page, EDGE + 6, CONTROLS_Y, labels, function(i) rewardKind = REWARD_KINDS[i] ns.RefreshWindow() end)
-    page.exp = ExpansionButton(page)
-    page.exp:SetPoint("TOPRIGHT", page, "TOPRIGHT", -(EDGE + 6), CONTROLS_Y - 2)
+    page.filter = FilterButton(page, true)
+    page.filter:SetPoint("TOPRIGHT", page, "TOPRIGHT", -(EDGE + 6), CONTROLS_Y - 2)
     page.list = ns.NewList(page, { key = "rewards", top = HEADERS_Y, bottom = FOOTER,
         empty = L["No achievement still to earn gives this kind of reward."] })
 end
@@ -693,10 +781,11 @@ end
 ---Opens Where to start on one achievement, with its drawer open (the Summary's "nearly done").
 function ns.ShowInList(id)
     if not window then return end
-    filter.text, filter.reward, filter.hideHard = "", nil, false
+    filter.text = ""
     local page = window.pages.start
     page.search:SetText("")
     page.list.open = id
+    page.always = id      -- shown even when the saved filter leaves it out
     ns.SetWindowTab("start")
     local box = page.list.box
     if box.ScrollToElementDataByPredicate then
@@ -720,18 +809,16 @@ function ns.RefreshWindow()
         local n = ns.Scan.EasyPoints()
         Status(reading and "" or L["%d achievements still to earn · %d easy now"]:format(#ns.Scan.Entries(), n))
     elseif tab == "start" then
-        local f = {}
-        for k, v in pairs(filter) do f[k] = v end
-        f.sort = page.list:Sort()
-        f.exp = ns.db.expFilter
-        local list = ns.Scan.Ranked(f)
+        local f = Filters()
+        local list = ns.Scan.Ranked(Query({ sort = page.list:Sort(), rewards = f.rewards, hideEvents = f.hideEvents,
+            always = page.always }))
         if not reading then page.list:SetItems(list) end
         local pts = 0
         for _, e in ipairs(list) do pts = pts + e.points end
         Status(reading and "" or L["%d achievements in the list · %s points"]:format(#list, Fmt(pts)))
     elseif tab == "rewards" then
         for i, k in ipairs(REWARD_KINDS) do if k == rewardKind then page.kindRow:Select(i) end end
-        local list = ns.Scan.Ranked({ reward = rewardKind, sort = page.list:Sort(), exp = ns.db.expFilter })
+        local list = ns.Scan.Ranked(Query({ reward = rewardKind, sort = page.list:Sort() }))
         if not reading then page.list:SetItems(list) end
         local pts = 0
         for _, e in ipairs(list) do pts = pts + e.points end
@@ -785,4 +872,9 @@ function ns.Window() return window end
 
 ns.On("PLAYER_LOGIN", function()
     ns.Live.OnChange(function() if window and window.tab == "follow" then ns.RefreshWindow() end end)
+end)
+
+-- "Only the ones in this zone": the list follows the player into the next zone
+ns.On("ZONE_CHANGED_NEW_AREA", function()
+    if type(ns.db) == "table" and type(ns.db.filters) == "table" and ns.db.filters.zone then ns.RefreshWindow() end
 end)

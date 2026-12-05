@@ -209,25 +209,40 @@ local function Same(key, a, b)
     return a.score == b.score
 end
 
----"Where to start": the entries that pass the filter, best score first (or by a column's order).
----@param filter table|nil { reward = kind|"any"|nil, hideEvents = bool, hideHard = bool, text = string|nil,
----  exp = { [ExpansionID|"none"] = true }|nil (the expansions shown; empty = all),
----  category = id|nil (one category: an event's), sort = "score"|"name"|"cat"|"diff"|"pts"|"pct" }
+-- The reward kinds the filter names one by one; any other kind (customization, item...) is "other".
+local REWARD_MAIN = { mount = true, pet = true, title = true, toy = true, decor = true, appearance = true }
+function Scan.RewardKey(e)
+    local k = e.rewardKind
+    if k == nil then return "none" end
+    return REWARD_MAIN[k] and k or "other"
+end
+
+-- a set of the filter: none ticked = all pass
+local function InSet(set, k) return not (set and next(set)) or set[k] == true end
+
+---"Where to start": the entries that pass the filter, best score first (or by a column's order). Every field combines.
+---@param filter table|nil { text = string|nil, sort = "score"|"name"|"cat"|"diff"|"pts"|"pct",
+---  reward = kind|nil (one kind: the Rewards tab's), category = id|nil (one category: an event's),
+---  cats = { [root] = true }, exp = { [ExpansionID|"none"] = true }, rewards = { [kind|"other"|"none"] = true },
+---  diff = { [ease] = true } (each: the ones ticked; empty = all), started = bool (only the ones begun),
+---  hideEvents = bool, hideRisk = bool (hide the ones that can fail or run on a timer),
+---  inZone = function(e)|nil (only the ones of the player's zone), always = id|nil (shown whatever the filter says) }
 function Scan.Ranked(filter)
     filter = filter or {}
     local out = {}
     local text = filter.text and filter.text ~= "" and filter.text:lower() or nil
     for _, e in ipairs(entries) do
         local ok = true
-        if filter.reward == "any" then ok = e.rewardKind ~= nil
-        elseif filter.reward then ok = e.rewardKind == filter.reward end
+        if filter.reward then ok = e.rewardKind == filter.reward end
         if ok and filter.category then ok = e.category == filter.category end
-        -- (03/12) the expansions ticked (none ticked = all); "none" = the ones tied to no expansion
-        if ok and filter.exp and next(filter.exp) then ok = filter.exp[e.exp or "none"] == true end
+        ok = ok and InSet(filter.cats, e.root or e.category) and InSet(filter.exp, e.exp or "none")
+            and InSet(filter.rewards, Scan.RewardKey(e)) and InSet(filter.diff, e.ease)
+        if ok and filter.started and (e.have or 0) == 0 then ok = false end
+        if ok and filter.hideRisk and e.risk and bit.band(e.risk, 3) ~= 0 then ok = false end
         if ok and filter.hideEvents and e.event and not filter.category then ok = false end
-        if ok and filter.hideHard and e.ease == "hard" then ok = false end
+        if ok and filter.inZone and not filter.inZone(e) then ok = false end
         if ok and text and not e.name:lower():find(text, 1, true) then ok = false end
-        if ok then out[#out + 1] = e end
+        if ok or e.id == filter.always then out[#out + 1] = e end
     end
     local key = SORTS[filter.sort or "score"] and (filter.sort or "score") or "score"
     if key == "cat" then
@@ -244,6 +259,23 @@ function Scan.Ranked(filter)
         if a.score ~= b.score then return a.score > b.score end
         return a.id < b.id
     end)
+    return out
+end
+
+---The roots of the game's categories that hold something still to earn, by name: the filter's Category submenu.
+---@return table[] { { id, name }, ... }
+function Scan.Roots()
+    local seen, out = {}, {}
+    for _, e in ipairs(entries) do
+        local r = e.root or e.category   -- a category our table does not know yet (a new patch): its own
+        if r and not seen[r] then
+            seen[r] = true
+            local ok, name = pcall(GetCategoryInfo, r)
+            name = ok and ns.Plain(name)
+            if type(name) == "string" and name ~= "" then out[#out + 1] = { r, name } end
+        end
+    end
+    table.sort(out, function(a, b) return a[2] < b[2] end)
     return out
 end
 
