@@ -188,7 +188,12 @@ local function SummaryTab(page)
         local c = CreateFrame("Button", nil, page)
         c:SetHeight(COUNTER_H)
         c.bg = S.Slice(c, "RocketField.png", 8, 0, "BACKGROUND", -7)
-        c.hl = S.Slice(c, "RocketFieldFocus.png", 8, 0, "HIGHLIGHT", 0)
+        -- (05/12) the focus art has an opaque middle: on the HIGHLIGHT layer it was drawn over the label (the text
+        -- vanished under the mouse). It sits right above the box's own art instead, shown while the mouse is on it.
+        c.hl = S.Slice(c, "RocketFieldFocus.png", 8, 0, "BACKGROUND", -6)
+        c.hl:Hide()
+        c:SetScript("OnEnter", function(self) self.hl:Show() end)
+        c:SetScript("OnLeave", function(self) self.hl:Hide() end)
         c.label = Text(c, "GameFontNormalSmall")
         c.label:SetPoint("LEFT", COUNTER_PAD, 0)
         c.label:SetText(RewardName(k))
