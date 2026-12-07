@@ -232,14 +232,19 @@ local function InSet(set, k) return not (set and next(set)) or set[k] == true en
 ---@param filter table|nil { text = string|nil, sort = "score"|"name"|"cat"|"diff"|"pts"|"pct",
 ---  reward = kind|nil (one kind: the Rewards tab's), category = id|nil (one category: an event's),
 ---  cats = { [root] = true }, exp = { [ExpansionID|"none"] = true }, rewards = { [kind|"other"|"none"] = true },
----  diff = { [ease] = true } (each: the ones ticked; empty = all), started = bool (only the ones begun),
+---  diff = { [ease] = true }, subs = { [a subcategory of the game] = true } (with cats: either passes) (each: the ones ticked; empty = all), started = bool (only the ones begun),
 ---  hideEvents = bool, hideRisk = bool (hide the ones that can fail or run on a timer),
 ---  inZone = function(e)|nil (only the ones of the player's zone), always = id|nil (shown whatever the filter says) }
 local function Pass(filter, text, e)
         local ok = true
         if filter.reward then ok = e.rewardKind == filter.reward end
         if ok and filter.category then ok = e.category == filter.category end
-        ok = ok and InSet(filter.cats, e.root or e.category) and InSet(filter.exp, e.exp or "none")
+        -- the category: a whole one of the game (cats, by its root) or one of its subcategories (subs); either counts
+        local anyC, anyS = filter.cats and next(filter.cats), filter.subs and next(filter.subs)
+        if anyC or anyS then
+            ok = ok and ((anyC and filter.cats[e.root or e.category]) or (anyS and filter.subs[e.category])) and true
+        end
+        ok = ok and InSet(filter.exp, e.exp or "none")
             and InSet(filter.rewards, Scan.RewardKey(e)) and InSet(filter.diff, e.ease)
         if ok and filter.started and (e.have or 0) == 0 then ok = false end
         if ok and filter.hideRisk and e.risk and bit.band(e.risk, 3) ~= 0 then ok = false end
@@ -291,6 +296,22 @@ function Scan.Ranked(filter)
         if a.score ~= b.score then return a.score > b.score end
         return a.id < b.id
     end)
+    return out
+end
+
+---The subcategories of the game under `root` that hold something still to earn, by name, with how many.
+---@return table[] { { id, name, count }, ... }
+function Scan.Subs(root)
+    local n, out = {}, {}
+    for _, e in ipairs(entries) do
+        if (e.root or e.category) == root and e.category ~= root then n[e.category] = (n[e.category] or 0) + 1 end
+    end
+    for c, k in pairs(n) do
+        local ok, name = pcall(GetCategoryInfo, c)
+        name = ok and ns.Plain(name)
+        if type(name) == "string" and name ~= "" then out[#out + 1] = { c, name, k } end
+    end
+    table.sort(out, function(a, b) return a[2] < b[2] end)
     return out
 end
 

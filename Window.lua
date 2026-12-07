@@ -401,7 +401,7 @@ end
 -- (03/12) The expansion of each achievement: Data/Achievements.lua (ns.AchExpansion, tools/conquistas_dados.py); the
 -- names are the game's (EXPANSION_NAME<n>), newest first, then the ones tied to no expansion (PvP, professions...).
 local MAX_EXPANSION = 11
-local SETS = { "cats", "exp", "rewards", "diff" }
+local SETS = { "cats", "exp", "rewards", "diff", "subs" }
 local REWARD_FILTER = { "mount", "pet", "title", "toy", "decor", "appearance", "other" }
 local filterButtons = {}
 
@@ -422,7 +422,9 @@ ns.Filters = Filters
 local function FilterCount(rewardsTab)
     local f, n = Filters(), 0
     for _, k in ipairs(SETS) do
-        if (k ~= "rewards" or not rewardsTab) and next(f[k]) then n = n + 1 end
+        local on = next(f[k]) ~= nil
+        if k == "cats" then on = on or next(f.subs) ~= nil end      -- a category or a subcategory: one filter
+        if k ~= "subs" and (k ~= "rewards" or not rewardsTab) and on then n = n + 1 end
     end
     for _, k in ipairs({ "zone", "started", "hideRisk", "hideEarned" }) do if f[k] then n = n + 1 end end
     return n
@@ -477,6 +479,43 @@ local function SetMenu(root, title, set, items)
     return sub
 end
 
+-- (07/12, the user picked preview B) Category is the game's tree: each category opens its subcategories (Expansion
+-- Features > Argent Tournament), with how many are still to earn; the category's own box takes it whole. A category
+-- with no subcategory is a box, as before.
+local function CategoryMenu(root)
+    local sub = root:CreateButton(ns.G("CATEGORY", "Category"))
+    local roots = ns.Scan.Roots()
+    sub:CreateButton(ns.G("CHECK_ALL", "Check All"), function()
+        local f = Filters()
+        for _, it in ipairs(roots) do f.cats[it[1]] = true end
+        f.subs = {}
+        FilterChanged()
+        return Refresh()
+    end)
+    sub:CreateButton(ns.G("UNCHECK_ALL", "Uncheck All"), function()
+        local f = Filters()
+        f.cats, f.subs = {}, {}
+        FilterChanged()
+        return Refresh()
+    end)
+    for _, it in ipairs(roots) do
+        local subs = ns.Scan.Subs(it[1])
+        if #subs == 0 then
+            sub:CreateCheckbox(it[2], function() return Filters().cats[it[1]] == true end, function() Toggle("cats", it[1]) end)
+        else
+            local branch = sub:CreateButton(it[2])
+            branch:CreateCheckbox(L["%s (all)"]:format(it[2]), function() return Filters().cats[it[1]] == true end,
+                function() Toggle("cats", it[1]) end)
+            branch:CreateDivider()
+            for _, s2 in ipairs(subs) do
+                branch:CreateCheckbox(("%s (%d)"):format(s2[2], s2[3]), function() return Filters().subs[s2[1]] == true end,
+                    function() Toggle("subs", s2[1]) end)
+            end
+        end
+    end
+    return sub
+end
+
 local function ExpItems()
     local out = {}
     for i = MAX_EXPANSION, 0, -1 do
@@ -512,7 +551,7 @@ local function FilterButton(page, rewardsTab)
             root:CreateCheckbox(L["Only the ones begun"], function() return Filters().started end,
                 function() Flip("started") end)
             root:CreateDivider()
-            SetMenu(root, ns.G("CATEGORY", "Category"), "cats", ns.Scan.Roots())
+            CategoryMenu(root)
             SetMenu(root, ns.G("EXPANSION_FILTER_TEXT", "Expansion"), "exp", ExpItems())
             if not rewardsTab then SetMenu(root, ns.G("REWARD", "Reward"), "rewards", RewardItems()) end
             SetMenu(root, L["Difficulty"], "diff", DiffItems())
@@ -555,7 +594,7 @@ end
 ---The list's query: the saved filter, the session's search, and `extra` (the tab's own fields) on top.
 local function Query(extra)
     local f = Filters()
-    local q = { text = filter.text, cats = f.cats, exp = f.exp, diff = f.diff, started = f.started,
+    local q = { text = filter.text, cats = f.cats, subs = f.subs, exp = f.exp, diff = f.diff, started = f.started,
         hideRisk = f.hideRisk }
     if f.zone then
         local maps = HereMaps()
