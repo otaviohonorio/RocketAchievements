@@ -1,10 +1,7 @@
-# Rocket Achievements 0.3.0
+# Rocket Achievements 0.4.0
 
-- **A full filter, one button.** Filter by category, expansion, reward and difficulty, only the ones of the zone you are
-  in, only the ones you have begun, without world events or the ones that can fail or run on a timer. Every field
-  combines with the others and with the search, the button tells how many are on, and the game's red X clears it all.
-  The filter is kept between sessions (the expansions you had picked carry over).
-- **Stop tracking from the tracker:** a button with the game's red X next to Next.
-- The tracker's buttons now say what they do: **Skip** passes this objective, **Next** guides the next achievement you
-  track.
-- Fixed: on the Summary, the text of the reward boxes vanished under the mouse.
+- **Earned achievements at the end of the list.** A filter whose achievements you already have no longer leaves the
+  list blank: it says you have earned them all and shows them. In any list, the ones you have earned come after the
+  ones still to earn, under an "Earned" line, with a green check, 100% and the date you earned them.
+- **New filter box: Hide earned.** Ticked, the earned ones leave the list; if nothing is left, the list says how many
+  it hides and offers a button to show them again.
