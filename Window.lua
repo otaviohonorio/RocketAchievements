@@ -401,7 +401,7 @@ end
 -- (03/12) The expansion of each achievement: Data/Achievements.lua (ns.AchExpansion, tools/conquistas_dados.py); the
 -- names are the game's (EXPANSION_NAME<n>), newest first, then the ones tied to no expansion (PvP, professions...).
 local MAX_EXPANSION = 11
-local SETS = { "cats", "exp", "rewards", "diff" }
+local SETS = { "cats", "exp", "rewards", "diff", "subs" }
 local REWARD_FILTER = { "mount", "pet", "title", "toy", "decor", "appearance", "other" }
 local filterButtons = {}
 
@@ -556,7 +556,7 @@ end
 local function Query(extra)
     local f = Filters()
     local q = { text = filter.text, cats = f.cats, exp = f.exp, diff = f.diff, started = f.started,
-        hideRisk = f.hideRisk }
+        hideRisk = f.hideRisk, subs = next(f.exp) and f.subs or nil }
     if f.zone then
         local maps = HereMaps()
         q.inZone = function(e)
@@ -592,6 +592,85 @@ local function WithEarned(list, open, q, hide, emptyText)
         for _, e in ipairs(done) do items[#items + 1] = e end
     end
     return items, emptyText
+end
+
+-- (07/12, the user: "escolhendo por exemplo Lich King, ali tem conquistas ligadas ao Torneio Argênteo, então isso
+-- poderia ser um filtro"; picked the row of buttons, preview C) With an expansion picked, a row over the list with the
+-- game's own subcategories that hold its achievements still to earn (Expansion Features > Argent Tournament...), the
+-- most first, and All; a click narrows the list to one, again (or All) goes back. Kept in the saved filter (subs).
+local SUB_ROW_H, SUB_GAP = 26, 4
+local function SubLabel(cat, dup)
+    local okN, name = pcall(GetCategoryInfo, cat)
+    name = okN and ns.Plain(name) or "?"
+    local okP, _, parent = pcall(GetCategoryInfo, cat)
+    parent = okP and ns.Plain(parent)
+    if dup and type(parent) == "number" and parent > 0 then
+        local okR, pname = pcall(GetCategoryInfo, parent)
+        pname = okR and ns.Plain(pname)
+        if type(pname) == "string" and pname ~= "" then return pname .. ": " .. name end
+    end
+    return name
+end
+
+local function SubChips(page, q)
+    local f = Filters()
+    local cats, counts, total = {}, {}, 0
+    if next(f.exp) then
+        local wide = {}
+        for k, v in pairs(q) do wide[k] = v end
+        wide.subs, wide.always = nil, nil
+        for _, e in ipairs(ns.Scan.Ranked(wide)) do
+            local c = e.category
+            if counts[c] == nil then cats[#cats + 1] = c counts[c] = 0 end
+            counts[c] = counts[c] + 1
+            total = total + 1
+        end
+        table.sort(cats, function(a, b) if counts[a] ~= counts[b] then return counts[a] > counts[b] end return a < b end)
+    end
+    -- a subcategory kept from another expansion (or now empty) would empty the list: it goes
+    for c in pairs(f.subs) do if counts[c] == nil then f.subs[c] = nil end end
+    local sig = {}
+    for _, c in ipairs(cats) do sig[#sig + 1] = c .. ":" .. counts[c] end
+    sig = table.concat(sig, ",")
+    if rawget(page, "subSig") ~= sig then
+        if rawget(page, "subRow") then page.subRow:Hide() end
+        page.subSig, page.subRow, page.subCats = sig, nil, cats
+        if #cats > 0 then
+            local names, seen = {}, {}
+            for i, c in ipairs(cats) do names[i] = SubLabel(c, false) seen[names[i]] = (seen[names[i]] or 0) + 1 end
+            local labels = { ("%s (%d)"):format(ns.G("ACHIEVEMENTFRAME_FILTER_ALL", "All"), total) }
+            for i, c in ipairs(cats) do
+                labels[#labels + 1] = ("%s (%d)"):format(seen[names[i]] > 1 and SubLabel(c, true) or names[i], counts[c])
+            end
+            local row = S.Tabs(page, EDGE + 6, CONTROLS_Y - 32, labels, function(i)
+                local fs = Filters()
+                local c = cats[i - 1]
+                fs.subs = (c and not fs.subs[c]) and { [c] = true } or {}
+                FilterChanged()
+            end)
+            -- the buttons in lines, as wide as the list
+            local x, line, maxW = 0, 0, 896
+            for _, b in ipairs(row.tabs) do
+                local w = b:GetWidth()
+                if x > 0 and x + w > maxW then x, line = 0, line + 1 end
+                b:ClearAllPoints()
+                b:SetPoint("TOPLEFT", row, "TOPLEFT", x, -line * SUB_ROW_H)
+                x = x + w + 2
+            end
+            row.lines = line + 1
+            page.subRow = row
+        end
+    end
+    local row = rawget(page, "subRow")
+    if row then
+        local sel = 1
+        for i, c in ipairs(page.subCats) do if f.subs[c] then sel = i + 1 end end
+        row:Select(sel)
+        row:Show()
+        page.list:SetTop(row.lines * SUB_ROW_H + SUB_GAP)
+    else
+        page.list:SetTop(0)
+    end
 end
 
 local function StartTab(page)
@@ -839,6 +918,8 @@ function ns.RefreshWindow()
     elseif tab == "start" then
         local f = Filters()
         local q = Query({ sort = page.list:Sort(), rewards = f.rewards, hideEvents = f.hideEvents, always = page.always })
+        SubChips(page, q)
+        q.subs = next(f.exp) and next(f.subs) and f.subs or nil
         local list = ns.Scan.Ranked(q)
         if not reading then page.list:SetItems(WithEarned(page.list, list, q, f.hideEarned)) end
         local pts = 0

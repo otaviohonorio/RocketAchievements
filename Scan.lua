@@ -232,7 +232,7 @@ local function InSet(set, k) return not (set and next(set)) or set[k] == true en
 ---@param filter table|nil { text = string|nil, sort = "score"|"name"|"cat"|"diff"|"pts"|"pct",
 ---  reward = kind|nil (one kind: the Rewards tab's), category = id|nil (one category: an event's),
 ---  cats = { [root] = true }, exp = { [ExpansionID|"none"] = true }, rewards = { [kind|"other"|"none"] = true },
----  diff = { [ease] = true } (each: the ones ticked; empty = all), started = bool (only the ones begun),
+---  diff = { [ease] = true }, subs = { [the game's category] = true } (each: the ones ticked; empty = all), started = bool (only the ones begun),
 ---  hideEvents = bool, hideRisk = bool (hide the ones that can fail or run on a timer),
 ---  inZone = function(e)|nil (only the ones of the player's zone), always = id|nil (shown whatever the filter says) }
 local function Pass(filter, text, e)
@@ -241,6 +241,7 @@ local function Pass(filter, text, e)
         if ok and filter.category then ok = e.category == filter.category end
         ok = ok and InSet(filter.cats, e.root or e.category) and InSet(filter.exp, e.exp or "none")
             and InSet(filter.rewards, Scan.RewardKey(e)) and InSet(filter.diff, e.ease)
+            and InSet(filter.subs, e.category)
         if ok and filter.started and (e.have or 0) == 0 then ok = false end
         if ok and filter.hideRisk and e.risk and bit.band(e.risk, 3) ~= 0 then ok = false end
         if ok and filter.hideEvents and e.event and not filter.category then ok = false end

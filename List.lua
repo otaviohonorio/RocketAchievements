@@ -89,6 +89,11 @@ local ListMixin = {}
 function ns.NewList(page, opts)
     local list = setmetatable({ page = page, key = opts.key, follow = opts.follow, rows = {} }, { __index = ListMixin })
     list.headers = {}
+    -- the list's top, a point that moves (SetTop): a row of buttons over the list pushes it down
+    list.anchor = CreateFrame("Frame", nil, page)
+    list.anchor:SetSize(1, 1)
+    list.anchor:SetPoint("TOPLEFT", page, "TOPLEFT", 0, opts.top)
+    list.baseTop = opts.top
     local labels = {
         name = ns.G("ACHIEVEMENTS", "Achievements"), cat = ns.G("CATEGORY", "Category"),
         diff = opts.follow and L["State"] or L["Difficulty"], pts = L["Points"], pct = "%",
@@ -96,7 +101,7 @@ function ns.NewList(page, opts)
     for _, c in ipairs(G.COLS) do
         local h = CreateFrame("Button", nil, page)
         h:SetSize(c.w, G.HEADER_H - 4)
-        h:SetPoint("TOPLEFT", page, "TOPLEFT", 4 + 3 + G.ROW_PAD + c.x, opts.top)
+        h:SetPoint("TOPLEFT", list.anchor, "TOPLEFT", 4 + 3 + G.ROW_PAD + c.x, 0)
         h.text = Text(h, "GameFontNormalSmall", c.justify)
         h.text:SetAllPoints()
         h.text:SetText(labels[c.key])
@@ -117,10 +122,10 @@ function ns.NewList(page, opts)
         list.headers[c.key] = h
     end
 
-    local top = opts.top - G.HEADER_H
+    local top = -G.HEADER_H      -- from the anchor
     local box = CreateFrame("Frame", nil, page, "WowScrollBoxList")
     local bar = CreateFrame("EventFrame", nil, page, "MinimalScrollBar")
-    bar:SetPoint("TOPRIGHT", page, "TOPLEFT", 4 + G.LIST_W - 3, top)
+    bar:SetPoint("TOPRIGHT", list.anchor, "TOPLEFT", 4 + G.LIST_W - 3, top)
     bar:SetPoint("BOTTOMRIGHT", page, "BOTTOMLEFT", 4 + G.LIST_W - 3, opts.bottom + 3)
     local view = CreateScrollBoxListLinearView()
     view:SetPadding(0, 0, G.ROW_PAD, 0, G.ROW_GAP)
@@ -134,14 +139,14 @@ function ns.NewList(page, opts)
     end)
     ScrollUtil.InitScrollBoxListWithScrollBar(box, bar, view)
     ScrollUtil.AddManagedScrollBarVisibilityBehavior(box, bar,
-        { CreateAnchor("TOPLEFT", page, "TOPLEFT", 4 + 3, top),
+        { CreateAnchor("TOPLEFT", list.anchor, "TOPLEFT", 4 + 3, top),
           CreateAnchor("BOTTOMRIGHT", page, "BOTTOMLEFT", 4 + G.LIST_W - 3 - G.SCROLLBAR_W, opts.bottom + 3) },
-        { CreateAnchor("TOPLEFT", page, "TOPLEFT", 4 + 3, top),
+        { CreateAnchor("TOPLEFT", list.anchor, "TOPLEFT", 4 + 3, top),
           CreateAnchor("BOTTOMRIGHT", page, "BOTTOMLEFT", 4 + G.LIST_W - 3, opts.bottom + 3) })
     list.box, list.bar, list.view = box, bar, view
 
     list.empty = Text(page, "GameFontHighlight", "CENTER")
-    list.empty:SetPoint("TOP", page, "TOP", 0, top - 60)
+    list.empty:SetPoint("TOP", list.anchor, "TOPLEFT", G.LIST_W / 2 + 4, top - 60)
     list.empty:SetWidth(G.LIST_W - 120)
     list.empty:SetTextColor(LIGHTGRAY_FONT_COLOR:GetRGB())
     list.emptyText = opts.empty
@@ -154,6 +159,12 @@ function ns.NewList(page, opts)
     list:BuildDrawer()
     list:UpdateHeaders()
     return list
+end
+
+---Moves the list's top `down` pixels under where it was made (0: back to its place).
+function ListMixin:SetTop(down)
+    self.anchor:ClearAllPoints()
+    self.anchor:SetPoint("TOPLEFT", self.page, "TOPLEFT", 0, self.baseTop - (down or 0))
 end
 
 function ListMixin:Sort()
