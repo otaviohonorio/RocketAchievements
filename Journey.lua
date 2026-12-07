@@ -97,7 +97,7 @@ local CardMixin = {}
 -- (the Journeys' `AlphaHighlightButtonTemplate`); selected: the version with the gold frame.
 local CARD_FILE = "Interface\\AddOns\\" .. ADDON .. "\\Textures\\Card.png"
 local CARD_SELECTED = "Interface\\AddOns\\" .. ADDON .. "\\Textures\\CardSelected.png"
-local ART_W, ART_H, FILE_W, FILE_H = 1774, 140, 2048, 256
+local ART_W, ART_H, FILE_W, FILE_H = 1994, 140, 2048, 256     -- the card 997 x 70 at 2 px (07/12: was the Mount's 887)
 J.CARD_FILE, J.CARD_SELECTED, J.CARD_ART = CARD_FILE, CARD_SELECTED, { ART_W, ART_H, FILE_W, FILE_H }
 local HOVER = 0.25
 

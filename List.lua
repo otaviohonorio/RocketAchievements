@@ -9,19 +9,21 @@ local ADDON, ns = ...
 local L = ns.L
 local S = ns.Style
 
--- THE MOUNT'S GEOMETRY. The card art is 1774 x 140 at 2 px per point: the row's card is 887 x 70, which is the list's
--- width (910) less its borders (3 + 3), the scroll bar (17) -- and that holds only because the list is the Mount's.
+-- THE GEOMETRY. The card art is 1994 x 140 at 2 px per point: the row's card is 997 x 70, which is the list's width
+-- (1020) less its borders (3 + 3), the scroll bar (17). The Mount's list (910, card 887) plus 110 for the Expansion
+-- column (07/12); the art is made at this width, never stretched (ROCKET_CARD_ADDON=RocketAchievements
+-- ROCKET_CARD_W=997 python tools/arte_cartao_adaptar.py).
 local G = {
     SEP_H = 30,                -- the line "Earned (N)" before the earned ones
-    LIST_W = 910, SCROLLBAR_W = 17, ROW_PAD = 44, ROW_H = 70, ROW_GAP = 4,
+    LIST_W = 1020, SCROLLBAR_W = 17, ROW_PAD = 44, ROW_H = 70, ROW_GAP = 4,
     ROW_ICON = 36, ICON_INSET = 24, HEADER_H = 22, PCT_W = 56, PCT_INSET = 20,
     -- the drawer (tools/arte_cartao_adaptar.py: Drawer.png, the side bands; DrawerStone.png, its stone)
-    DRAWER_GAP = -3, DRAWER_X = 5.84, DRAWER_W = 875.32, DRAWER_SIDE = 5.5, DRAWER_PAD = 12,
+    DRAWER_GAP = -3, DRAWER_X = 5.84, DRAWER_W = 985.32, DRAWER_SIDE = 5.5, DRAWER_PAD = 12,
     FOOT_H = 70, FOOT_OVER = 3, FOOT_GAP = 8, FOOT_RIGHT = 34,
-    DRAWER_ART_W = 1751, DRAWER_FILE_W = 2048, DRAWER_BODY_FILE_H = 1024, DRAWER_STONE = 1024,
+    DRAWER_ART_W = 1971, DRAWER_FILE_W = 2048, DRAWER_BODY_FILE_H = 1024, DRAWER_STONE = 1024,
 }
 G.ICON_FRAME = math.floor(56 * G.ROW_ICON / 42 + 0.5)                 -- the game's frame is 56 around an icon of 42
-G.ROW_W = G.LIST_W - 3 - 3 - G.SCROLLBAR_W - G.ROW_PAD                 -- 843: the row's own frame (the card is 887)
+G.ROW_W = G.LIST_W - 3 - 3 - G.SCROLLBAR_W - G.ROW_PAD                 -- 953: the row's own frame (the card is 997)
 G.NAME_X = G.ICON_INSET + G.ROW_ICON + 14 - G.ROW_PAD                  -- 30
 G.PCT_X = G.ROW_W - G.PCT_INSET - G.PCT_W
 -- THE COLUMNS (x from the row's frame). The line under the name holds the reward: the longest of the game in ptBR
@@ -29,8 +31,9 @@ G.PCT_X = G.ROW_W - G.PCT_INSET - G.PCT_W
 G.COLS = {
     { key = "name", x = G.NAME_X, w = 360 },
     { key = "cat", x = 400, w = 160 },
-    { key = "diff", x = 570, w = 84 },
-    { key = "pts", x = 664, w = 50, justify = "RIGHT" },
+    { key = "exp", x = 570, w = 110 },     -- (07/12) the expansion: the game's name, or "—" when tied to none
+    { key = "diff", x = 690, w = 84 },
+    { key = "pts", x = 784, w = 50, justify = "RIGHT" },
     { key = "pct", x = G.PCT_X, w = G.PCT_W, justify = "RIGHT" },
 }
 G.DRAWER_TEXT_X = G.ICON_INSET + G.ROW_ICON + 14 - G.DRAWER_X
@@ -92,6 +95,7 @@ function ns.NewList(page, opts)
     local labels = {
         name = ns.G("ACHIEVEMENTS", "Achievements"), cat = ns.G("CATEGORY", "Category"),
         diff = opts.follow and L["State"] or L["Difficulty"], pts = L["Points"], pct = "%",
+        exp = ns.G("EXPANSION_FILTER_TEXT", "Expansion"),
     }
     for _, c in ipairs(G.COLS) do
         local h = CreateFrame("Button", nil, page)
@@ -283,6 +287,10 @@ local function BuildRow(list, row)
     row.cat:SetPoint("LEFT", row.top, "LEFT", COL.cat.x, 0)
     row.cat:SetWidth(COL.cat.w)
     row.cat:SetMaxLines(2)
+    row.exp = Text(row, "GameFontHighlightSmall")
+    row.exp:SetPoint("LEFT", row.top, "LEFT", COL.exp.x, 0)
+    row.exp:SetWidth(COL.exp.w)
+    row.exp:SetMaxLines(2)
     row.diff = Text(row, "GameFontHighlightSmall")
     row.diff:SetPoint("LEFT", row.top, "LEFT", COL.diff.x, 0)
     row.diff:SetWidth(COL.diff.w)
@@ -360,6 +368,7 @@ function ListMixin:Fill(row, item)
     row.name:SetText(e.name or "?")
     Fit(row.sub, e.reward or e.description or "", COL.name.w)
     row.cat:SetText(CategoryName(e.category))
+    row.exp:SetText(ns.ExpansionName(e.exp))
     if self.follow then
         local c = Color(STATE_COLOR[item.state] or "HIGHLIGHT_FONT_COLOR")
         local why = (item.source == "encounter" and L["this fight"]) or (item.source == "instance" and L["this place"])

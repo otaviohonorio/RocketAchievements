@@ -17,7 +17,8 @@ local ADDON, ns = ...
 local L = ns.L
 local S = ns.Style
 
-local WINDOW_W = 920                         -- the Rocket Mount's: its list (910) is what the card art is made for
+local WINDOW_W = 1030                        -- the Mount's 920 + 110 for the Expansion column (07/12); the card art is
+                                             -- made for the list (1020): tools/arte_cartao_adaptar.py, ROCKET_CARD_W=997
 local DONATE_ROW = ns.DONATE_ROW or 22
 local WINDOW_H = 660 + DONATE_ROW
 local EDGE = 12

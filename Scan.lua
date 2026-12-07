@@ -206,6 +206,7 @@ local SORTS = {
     cat = function(a, b) return (a.categoryName or "") < (b.categoryName or "") end,
     diff = function(a, b) return EASE_ORDER[a.ease] < EASE_ORDER[b.ease] end,
     pts = function(a, b) return a.points > b.points end,
+    exp = function(a, b) return (a.exp or -1) > (b.exp or -1) end,      -- the newest first, none last
     pct = function(a, b) return Pct(a) > Pct(b) end,
 }
 local function Same(key, a, b)
@@ -213,6 +214,7 @@ local function Same(key, a, b)
     if key == "cat" then return (a.categoryName or "") == (b.categoryName or "") end
     if key == "diff" then return a.ease == b.ease end
     if key == "pts" then return a.points == b.points end
+    if key == "exp" then return (a.exp or -1) == (b.exp or -1) end
     if key == "pct" then return Pct(a) == Pct(b) end
     return a.score == b.score
 end
