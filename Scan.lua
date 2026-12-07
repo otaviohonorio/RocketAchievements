@@ -301,10 +301,13 @@ end
 
 ---The subcategories of the game under `root` that hold something still to earn, by name, with how many.
 ---@return table[] { { id, name, count }, ... }
-function Scan.Subs(root)
+-- the expansions ticked (`exp`, a set; empty or nil = all): the Category tree shows only what they have
+local function InExp(exp, e) return not (exp and next(exp)) or exp[e.exp or "none"] == true end
+
+function Scan.Subs(root, exp)
     local n, out = {}, {}
     for _, e in ipairs(entries) do
-        if (e.root or e.category) == root and e.category ~= root then n[e.category] = (n[e.category] or 0) + 1 end
+        if InExp(exp, e) and (e.root or e.category) == root and e.category ~= root then n[e.category] = (n[e.category] or 0) + 1 end
     end
     for c, k in pairs(n) do
         local ok, name = pcall(GetCategoryInfo, c)
@@ -317,11 +320,11 @@ end
 
 ---The roots of the game's categories that hold something still to earn, by name: the filter's Category submenu.
 ---@return table[] { { id, name }, ... }
-function Scan.Roots()
+function Scan.Roots(exp)
     local seen, out = {}, {}
     for _, e in ipairs(entries) do
         local r = e.root or e.category   -- a category our table does not know yet (a new patch): its own
-        if r and not seen[r] then
+        if r and not seen[r] and InExp(exp, e) then
             seen[r] = true
             local ok, name = pcall(GetCategoryInfo, r)
             name = ok and ns.Plain(name)

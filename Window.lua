@@ -484,7 +484,8 @@ end
 -- with no subcategory is a box, as before.
 local function CategoryMenu(root)
     local sub = root:CreateButton(ns.G("CATEGORY", "Category"))
-    local roots = ns.Scan.Roots()
+    local exp = Filters().exp
+    local roots = ns.Scan.Roots(exp)
     sub:CreateButton(ns.G("CHECK_ALL", "Check All"), function()
         local f = Filters()
         for _, it in ipairs(roots) do f.cats[it[1]] = true end
@@ -499,7 +500,7 @@ local function CategoryMenu(root)
         return Refresh()
     end)
     for _, it in ipairs(roots) do
-        local subs = ns.Scan.Subs(it[1])
+        local subs = ns.Scan.Subs(it[1], exp)
         if #subs == 0 then
             sub:CreateCheckbox(it[2], function() return Filters().cats[it[1]] == true end, function() Toggle("cats", it[1]) end)
         else
@@ -551,8 +552,9 @@ local function FilterButton(page, rewardsTab)
             root:CreateCheckbox(L["Only the ones begun"], function() return Filters().started end,
                 function() Flip("started") end)
             root:CreateDivider()
-            CategoryMenu(root)
+            -- (07/12, the user) the expansion first: the Category tree then shows only what the expansions ticked have
             SetMenu(root, ns.G("EXPANSION_FILTER_TEXT", "Expansion"), "exp", ExpItems())
+            CategoryMenu(root)
             if not rewardsTab then SetMenu(root, ns.G("REWARD", "Reward"), "rewards", RewardItems()) end
             SetMenu(root, L["Difficulty"], "diff", DiffItems())
             root:CreateDivider()
