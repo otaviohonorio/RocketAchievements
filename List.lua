@@ -12,6 +12,7 @@ local S = ns.Style
 -- THE MOUNT'S GEOMETRY. The card art is 1774 x 140 at 2 px per point: the row's card is 887 x 70, which is the list's
 -- width (910) less its borders (3 + 3), the scroll bar (17) -- and that holds only because the list is the Mount's.
 local G = {
+    SEP_H = 30,                -- the line "Earned (N)" before the earned ones
     LIST_W = 910, SCROLLBAR_W = 17, ROW_PAD = 44, ROW_H = 70, ROW_GAP = 4,
     ROW_ICON = 36, ICON_INSET = 24, HEADER_H = 22, PCT_W = 56, PCT_INSET = 20,
     -- the drawer (tools/arte_cartao_adaptar.py: Drawer.png, the side bands; DrawerStone.png, its stone)
@@ -124,7 +125,13 @@ function ns.NewList(page, opts)
     local view = CreateScrollBoxListLinearView()
     view:SetPadding(0, 0, G.ROW_PAD, 0, G.ROW_GAP)
     view:SetElementExtentCalculator(function(_, item) return list:Extent(item) end)
-    view:SetElementFactory(function(factory) factory("Button", function(row, item) list:Fill(row, item) end) end)
+    view:SetElementFactory(function(factory, item)
+        if item.sep then
+            factory("Frame", function(row, it) list:FillSep(row, it) end)
+        else
+            factory("Button", function(row, it) list:Fill(row, it) end)
+        end
+    end)
     ScrollUtil.InitScrollBoxListWithScrollBar(box, bar, view)
     ScrollUtil.AddManagedScrollBarVisibilityBehavior(box, bar,
         { CreateAnchor("TOPLEFT", page, "TOPLEFT", 4 + 3, top),
@@ -138,6 +145,11 @@ function ns.NewList(page, opts)
     list.empty:SetWidth(G.LIST_W - 120)
     list.empty:SetTextColor(LIGHTGRAY_FONT_COLOR:GetRGB())
     list.emptyText = opts.empty
+    -- under the text, when the filter hides what would show (the earned ones): the button that shows them again
+    list.emptyButton = S.SkinButton(CreateFrame("Button", nil, page, "UIPanelButtonTemplate"))
+    list.emptyButton:SetPoint("TOP", list.empty, "BOTTOM", 0, -14)
+    list.emptyButton:SetHeight(22)
+    list.emptyButton:Hide()
 
     list:BuildDrawer()
     list:UpdateHeaders()
@@ -178,7 +190,12 @@ function ListMixin:SetShown(on)
     for _, h in pairs(self.headers) do h:SetShown(on) end
     self.box:SetShown(on)
     self.bar:SetShown(on)
-    if not on then self.empty:Hide() end
+    if not on then self.empty:Hide() self.emptyButton:Hide() end
+end
+
+---The button under the empty list's text (nil: none): `label`, `onClick`.
+function ListMixin:SetEmptyAction(label, onClick)
+    self.emptyAction = label and { label, onClick } or nil
 end
 
 ---The items: Scan entries (or, on the Following tab, { entry, state, source }). Keeps the scroll.
@@ -193,6 +210,15 @@ function ListMixin:SetItems(items, emptyText)
     self.box:SetDataProvider(CreateDataProvider(items), ScrollBoxConstants.RetainScrollPosition)
     self.empty:SetText(#items == 0 and (emptyText or self.emptyText or "") or "")
     self.empty:SetShown(#items == 0)
+    local act = #items == 0 and self.emptyAction
+    if act then
+        local b = self.emptyButton
+        b:SetText(act[1])
+        local tw = b.GetTextWidth and tonumber(b:GetTextWidth()) or 0
+        b:SetWidth(math.max(140, tw + 30))
+        b:SetScript("OnClick", act[2])
+    end
+    self.emptyButton:SetShown(act and true or false)
 end
 
 function ListMixin:Redraw()
@@ -205,6 +231,7 @@ function ListMixin:Id(item) return item.entry and item.entry.id or item.id end
 local function Entry(item) return item.entry or item end
 
 function ListMixin:Extent(item)
+    if item.sep then return G.SEP_H end
     if self.open and self:Id(item) == self.open then
         return G.ROW_H + G.DRAWER_GAP + self:DrawerHeight()
     end
@@ -268,6 +295,13 @@ local function BuildRow(list, row)
     row.pct:SetWidth(G.PCT_W)
     row.bar = ns.Journey.Bar(row, G.PCT_W, 9)
     row.bar:SetPoint("TOPRIGHT", row.pct, "BOTTOMRIGHT", 0, -4)
+    row.date = Text(row, "GameFontHighlightSmall", "RIGHT")
+    row.date:SetPoint("TOPRIGHT", row.pct, "BOTTOMRIGHT", 0, -16)
+    row.date:SetTextColor(GREEN_FONT_COLOR:GetRGB())
+    row.check = row:CreateTexture(nil, "OVERLAY")
+    row.check:SetAtlas("event-scheduler-green-checkmark-2x")
+    row.check:SetSize(22, 20)
+    row.check:SetPoint("BOTTOMRIGHT", row.icon, "BOTTOMRIGHT", 6, -4)
 
     row:RegisterForClicks("LeftButtonUp")
     row:SetScript("OnClick", function(self)
@@ -291,6 +325,33 @@ local function BuildRow(list, row)
     end)
 end
 
+---The line before the earned ones: "Earned (N)" on the quest tracker's header band, centred.
+function ListMixin:FillSep(row, item)
+    if not built[row] then
+        built[row] = true
+        row.band = row:CreateTexture(nil, "ARTWORK", nil, -1)
+        row.band:SetAtlas("ui-questtracker-secondary-objective-header")
+        row.band:SetSize(320, 32)
+        row.band:SetPoint("CENTER")
+        row.text = Text(row, "GameFontNormal", "CENTER")
+        row.text:SetPoint("CENTER", row, "CENTER", 0, 1)
+    end
+    row:SetSize(G.ROW_W, G.SEP_H)
+    row.text:SetText(item.text or "")
+end
+
+-- An earned one: the card without colour, the icon in colour with the game's green check, 100% and the date in green.
+local function Done(row, on)
+    row.card.art:SetDesaturated(on)
+    row.card.art:SetVertexColor(on and 0.55 or 1, on and 0.55 or 1, on and 0.55 or 1)
+    row.check:SetShown(on)
+    row.date:SetShown(on)
+    row.bar.fill:SetDesaturated(on)
+    row.bar.fill:SetVertexColor(on and 0.1 or 1, on and 1 or 1, on and 0.1 or 1)
+    local c = on and LIGHTGRAY_FONT_COLOR or NORMAL_FONT_COLOR
+    row.name:SetTextColor(c:GetRGB())
+end
+
 function ListMixin:Fill(row, item)
     BuildRow(self, row)
     local e = Entry(item)
@@ -312,7 +373,14 @@ function ListMixin:Fill(row, item)
     local share = (e.need or 0) > 0 and (e.have or 0) / e.need or 0
     row.pct:SetText(("%d%%"):format(math.floor(share * 100)))
     row.bar:SetValue(share)
-    row.watch:SetShown(ns.Live.IsWatched(e.id))
+    local done = e.done == true
+    Done(row, done)
+    if done then
+        row.pct:SetText(GREEN_FONT_COLOR:WrapTextInColorCode("100%"))
+        row.date:SetText(ns.Summary.Date(e))
+        row.diff:SetText(LIGHTGRAY_FONT_COLOR:WrapTextInColorCode(ns.EASE_TEXT[e.ease] or ""))
+    end
+    row.watch:SetShown(not done and ns.Live.IsWatched(e.id))
     local open = self.open == e.id
     row.card:SetState(open and "selected" or "normal")
     row:SetHeight(open and self:Extent(item) or G.ROW_H)
@@ -447,6 +515,8 @@ function ListMixin:FillDrawer(e)
         d.blocks[i].value:Hide()
     end
     d.follow:SetText(ns.Live.IsWatched(e.id) and L["Stop tracking"] or L["Track"])
+    d.follow:SetShown(not e.done)
+    d.buttons = e.done and { d.wowhead, d.openAch } or { d.wowhead, d.openAch, d.follow }
     -- each button the width of its text in the player's language (at least its own), laid from the right
     local x = -G.FOOT_RIGHT
     for _, b in ipairs(d.buttons) do

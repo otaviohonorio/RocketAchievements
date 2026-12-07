@@ -40,6 +40,7 @@ local WEIGHT = {
 local SLICE = 120          -- achievements read per frame
 
 local entries, byId = {}, {}
+local earned = {}          -- the ones already earned (light: no criteria read), shown at the list's end
 local running, doneAt
 local charPoints           -- the points of what THIS character earned (GetAchievementInfo's wasEarnedByMe)
 local instOf               -- achievement -> instance map (from Data/Achievements.lua, built once)
@@ -88,13 +89,14 @@ end
 local function Read(id, category, root, tally)
     local info = ns.Info(id)
     if not info then return nil end
-    if info.completed then
-        if tally and info.earnedByMe then tally.points = tally.points + (info.points or 0) end
-        return nil
-    end
+    if info.completed and tally and info.earnedByMe then tally.points = tally.points + (info.points or 0) end
     if SKIP_ROOTS[root] then return nil end
-    local crit = ns.Criteria(id)
-    local have, need = ns.Progress(crit)
+    local have, need
+    if info.completed then
+        have, need = 1, 1
+    else
+        have, need = ns.Progress(ns.Criteria(id))
+    end
     local e = {
         id = id, name = info.name, points = info.points, icon = info.icon, reward = info.reward,
         rewardKind = ns.AchReward and ns.AchReward[id] or (info.reward and "other") or nil,
@@ -102,6 +104,7 @@ local function Read(id, category, root, tally)
         account = info.account, category = category, root = root, have = have, need = need,
         risk = ns.AchRisk and ns.AchRisk[id], event = root == 155, weight = Weight(root, id),
         description = info.description,
+        done = info.completed or nil, day = info.day, month = info.month, year = info.year,
     }
     return Scan.Estimate(e)
 end
@@ -125,7 +128,7 @@ function Scan.Run(onDone)
             for i = 1, n do running.queue[#running.queue + 1] = { c, i, root } end
         end
     end
-    local fresh, freshById, at = {}, {}, 1
+    local fresh, freshById, freshDone, at = {}, {}, {}, 1
     local tally = { points = 0 }
     local function Step()
         local stop = math.min(at + SLICE - 1, #running.queue)
@@ -136,7 +139,9 @@ function Scan.Run(onDone)
             if type(id) == "number" and freshById[id] == nil then   -- false = read, not in the list
                 freshById[id] = false
                 local e = Read(id, q[1], q[3], tally)
-                if e then
+                if e and e.done then
+                    freshDone[#freshDone + 1] = e
+                elseif e then
                     fresh[#fresh + 1] = e
                     freshById[id] = e
                 end
@@ -149,7 +154,7 @@ function Scan.Run(onDone)
             return
         end
         for k, v in pairs(freshById) do if v == false then freshById[k] = nil end end
-        entries, byId, doneAt, charPoints = fresh, freshById, GetTime(), tally.points
+        entries, byId, earned, doneAt, charPoints = fresh, freshById, freshDone, GetTime(), tally.points
         local cbs = running.callbacks
         running = nil
         if ns.Log then ns.Log.Add("scan", { n = #entries }) end
@@ -168,6 +173,8 @@ function Scan.Done()
     return n > 0 and math.min(((running.at or 1) - 1) / n, 1) or 0
 end
 function Scan.Entries() return entries end
+---The ones already earned (the list shows them at its end, unless the filter hides them).
+function Scan.Earned() return earned end
 function Scan.Get(id) return byId[id] end
 function Scan.ReadyAt() return doneAt end
 
@@ -176,7 +183,8 @@ function Scan.Refresh(id)
     local old = byId[id]
     if not old then return nil end
     local e = Read(id, old.category, old.root)
-    if not e then
+    if e and e.done then earned[#earned + 1] = e end     -- just earned: it moves to the list's end
+    if not e or e.done then
         byId[id] = nil
         for i, x in ipairs(entries) do
             if x.id == id then table.remove(entries, i) break end
@@ -227,11 +235,7 @@ local function InSet(set, k) return not (set and next(set)) or set[k] == true en
 ---  diff = { [ease] = true } (each: the ones ticked; empty = all), started = bool (only the ones begun),
 ---  hideEvents = bool, hideRisk = bool (hide the ones that can fail or run on a timer),
 ---  inZone = function(e)|nil (only the ones of the player's zone), always = id|nil (shown whatever the filter says) }
-function Scan.Ranked(filter)
-    filter = filter or {}
-    local out = {}
-    local text = filter.text and filter.text ~= "" and filter.text:lower() or nil
-    for _, e in ipairs(entries) do
+local function Pass(filter, text, e)
         local ok = true
         if filter.reward then ok = e.rewardKind == filter.reward end
         if ok and filter.category then ok = e.category == filter.category end
@@ -242,7 +246,35 @@ function Scan.Ranked(filter)
         if ok and filter.hideEvents and e.event and not filter.category then ok = false end
         if ok and filter.inZone and not filter.inZone(e) then ok = false end
         if ok and text and not e.name:lower():find(text, 1, true) then ok = false end
-        if ok or e.id == filter.always then out[#out + 1] = e end
+        return ok or e.id == filter.always
+end
+
+-- the earned ones: the latest first
+local function Newer(a, b)
+    local ka = (a.year or 0) * 10000 + (a.month or 0) * 100 + (a.day or 0)
+    local kb = (b.year or 0) * 10000 + (b.month or 0) * 100 + (b.day or 0)
+    if ka ~= kb then return ka > kb end
+    return a.id < b.id
+end
+
+---The earned ones that pass the same filter (the list's end), the latest first.
+function Scan.RankedEarned(filter)
+    filter = filter or {}
+    local text = filter.text and filter.text ~= "" and filter.text:lower() or nil
+    local out = {}
+    for _, e in ipairs(earned) do
+        if e.id ~= filter.always and Pass(filter, text, e) then out[#out + 1] = e end
+    end
+    table.sort(out, Newer)
+    return out
+end
+
+function Scan.Ranked(filter)
+    filter = filter or {}
+    local out = {}
+    local text = filter.text and filter.text ~= "" and filter.text:lower() or nil
+    for _, e in ipairs(entries) do
+        if Pass(filter, text, e) then out[#out + 1] = e end
     end
     local key = SORTS[filter.sort or "score"] and (filter.sort or "score") or "score"
     if key == "cat" then

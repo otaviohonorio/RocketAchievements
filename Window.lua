@@ -424,7 +424,7 @@ local function FilterCount(rewardsTab)
     for _, k in ipairs(SETS) do
         if (k ~= "rewards" or not rewardsTab) and next(f[k]) then n = n + 1 end
     end
-    for _, k in ipairs({ "zone", "started", "hideRisk" }) do if f[k] then n = n + 1 end end
+    for _, k in ipairs({ "zone", "started", "hideRisk", "hideEarned" }) do if f[k] then n = n + 1 end end
     return n
 end
 
@@ -523,6 +523,8 @@ local function FilterButton(page, rewardsTab)
             end
             root:CreateCheckbox(L["Hide the ones that can fail or run on a timer"], function() return Filters().hideRisk end,
                 function() Flip("hideRisk") end)
+            root:CreateCheckbox(L["Hide earned"], function() return Filters().hideEarned end,
+                function() Flip("hideEarned") end)
         end)
     end
     -- the game's reset (the red X on the button's corner), as in its collections' filters
@@ -564,6 +566,32 @@ local function Query(extra)
     end
     for k, v in pairs(extra) do q[k] = v end
     return q
+end
+
+---The list's items: the ones still to earn, then (07/12, the user: a filter with only earned ones left the list blank,
+---"será que tá funcionando") the earned ones that pass the same filter, after a line "Earned (N)". With "Hide earned"
+---ticked they stay out, and an empty list says how many it hides, with a button that shows them.
+local function WithEarned(list, open, q, hide, emptyText)
+    local done = ns.Scan.RankedEarned(q)
+    local items = {}
+    for _, e in ipairs(open) do items[#items + 1] = e end
+    if hide then
+        if #open == 0 and #done > 0 then
+            list:SetEmptyAction(L["Show earned"], function() Flip("hideEarned") end)
+            return items, L["You have earned every achievement of this filter (%d hidden by \"Hide earned\")."]:format(#done)
+        end
+        list:SetEmptyAction(nil)
+        return items, emptyText
+    end
+    list:SetEmptyAction(nil)
+    if #done > 0 then
+        local word = ns.G("ACHIEVEMENTFRAME_FILTER_COMPLETED", "Earned")
+        items[#items + 1] = { sep = true, text = #open == 0
+            and L["You have earned every achievement of this filter (%d)."]:format(#done)
+            or ("%s (%d)"):format(word, #done) }
+        for _, e in ipairs(done) do items[#items + 1] = e end
+    end
+    return items, emptyText
 end
 
 local function StartTab(page)
@@ -810,16 +838,17 @@ function ns.RefreshWindow()
         Status(reading and "" or L["%d achievements still to earn · %d easy now"]:format(#ns.Scan.Entries(), n))
     elseif tab == "start" then
         local f = Filters()
-        local list = ns.Scan.Ranked(Query({ sort = page.list:Sort(), rewards = f.rewards, hideEvents = f.hideEvents,
-            always = page.always }))
-        if not reading then page.list:SetItems(list) end
+        local q = Query({ sort = page.list:Sort(), rewards = f.rewards, hideEvents = f.hideEvents, always = page.always })
+        local list = ns.Scan.Ranked(q)
+        if not reading then page.list:SetItems(WithEarned(page.list, list, q, f.hideEarned)) end
         local pts = 0
         for _, e in ipairs(list) do pts = pts + e.points end
         Status(reading and "" or L["%d achievements in the list · %s points"]:format(#list, Fmt(pts)))
     elseif tab == "rewards" then
         for i, k in ipairs(REWARD_KINDS) do if k == rewardKind then page.kindRow:Select(i) end end
-        local list = ns.Scan.Ranked(Query({ reward = rewardKind, sort = page.list:Sort() }))
-        if not reading then page.list:SetItems(list) end
+        local q = Query({ reward = rewardKind, sort = page.list:Sort() })
+        local list = ns.Scan.Ranked(q)
+        if not reading then page.list:SetItems(WithEarned(page.list, list, q, Filters().hideEarned)) end
         local pts = 0
         for _, e in ipairs(list) do pts = pts + e.points end
         Status(reading and "" or L["%d achievements give %s · %s points"]:format(#list, RewardName(rewardKind), Fmt(pts)))
@@ -830,8 +859,9 @@ function ns.RefreshWindow()
         page.none:SetText(ns.Events.Blocked() and L["The calendar is not readable here; open the window again out of combat."]
             or L["No world event with achievements in the next 30 days."])
         page.list:SetShown(not reading and e ~= nil)
-        local list = e and ns.Scan.Ranked({ category = e.category, sort = page.list:Sort() }) or {}
-        if not reading and e then page.list:SetItems(list) end
+        local q = e and { category = e.category, sort = page.list:Sort() }
+        local list = q and ns.Scan.Ranked(q) or {}
+        if not reading and e then page.list:SetItems(WithEarned(page.list, list, q, false)) end
         if e then
             local missing, total = ns.Events.Missing(e)
             local when = e.now and L["until %s"]:format(ns.Events.Day(e.finish))
