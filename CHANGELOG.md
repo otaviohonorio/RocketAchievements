@@ -1,7 +1,10 @@
-# Rocket Achievements 0.4.0
+# Rocket Achievements 0.5.0
 
-- **Earned achievements at the end of the list.** A filter whose achievements you already have no longer leaves the
-  list blank: it says you have earned them all and shows them. In any list, the ones you have earned come after the
-  ones still to earn, under an "Earned" line, with a green check, 100% and the date you earned them.
-- **New filter box: Hide earned.** Ticked, the earned ones leave the list; if nothing is left, the list says how many
-  it hides and offers a button to show them again.
+- **New column: Expansion.** Every achievement shows the expansion it belongs to; click the header to order the list by
+  expansion, newest first. The window is a little wider to make room for it.
+- **Category is now the game's own tree.** In the filter, each category opens its subcategories (Expansion Features >
+  Argent Tournament, for example), with how many are still to earn. Tick the whole category or only the parts you want.
+- **Expansion comes first in the filter:** with an expansion ticked, the Category tree shows only what that expansion
+  has.
+- Fixed: about a thousand achievements had no expansion and vanished when filtering by one, such as the Midnight
+  Safari and the other pet Safaris.
