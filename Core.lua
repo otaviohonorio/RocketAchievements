@@ -21,10 +21,11 @@ function ns.G(name, en)
     return type(v) == "string" and v ~= "" and v or en
 end
 
----An expansion's name as the game writes it (EXPANSION_NAME<n>); "—" for an achievement tied to none.
+---An expansion's name as the game writes it (EXPANSION_NAME<n>); empty for an achievement tied to none (the user,
+---07/12: a lone dash looked ugly).
 function ns.ExpansionName(exp)
-    if type(exp) ~= "number" then return "—" end
-    return ns.G("EXPANSION_NAME" .. exp, "—")
+    if type(exp) ~= "number" then return "" end
+    return ns.G("EXPANSION_NAME" .. exp, "")
 end
 
 ns.defaults = {
